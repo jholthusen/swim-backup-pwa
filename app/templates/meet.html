@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ t.page_meet_title }} — {{ app_title }}{% endblock %}
+
+{% block content %}
+{% include "partials/meet_content.html" %}
+
+<div class="grid-2">
+  <!-- Export & Maintenance -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ t.export_heading }}</h2>
+    </div>
+    <p class="muted small">
+      {{ t.export_desc }}
+    </p>
+    <div class="row-wrap" style="margin-bottom: 1rem;">
+      <a href="/api/export.csv" class="btn btn-primary">{{ t.download_csv }}</a>
+      <a href="/api/export.json" class="btn btn-secondary">{{ t.download_json }}</a>
+      <a href="/api/export.csv?status=captured" class="btn btn-secondary">{{ t.captured_only_csv }}</a>
+    </div>
+
+    <hr style="border: 0; border-top: 1px solid var(--border-subtle); margin: 1rem 0;">
+
+    <div class="row-wrap">
+      <form
+        hx-post="/htmx/meet/clear-requests"
+        hx-target="#meet-content-wrap"
+        hx-swap="outerHTML"
+        hx-confirm="{{ t.clear_captured_confirm }}"
+      >
+        <input type="hidden" name="scope" value="captured">
+        <button type="submit" class="btn btn-sm btn-secondary">{{ t.clear_captured_btn }}</button>
+      </form>
+      <form
+        hx-post="/htmx/meet/clear-requests"
+        hx-target="#meet-content-wrap"
+        hx-swap="outerHTML"
+        hx-confirm="{{ t.clear_all_confirm }}"
+      >
+        <input type="hidden" name="scope" value="all">
+        <button type="submit" class="btn btn-sm btn-danger-ghost">{{ t.clear_all_btn }}</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- PWA Install & System Info -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ t.install_status_heading }}</h2>
+    </div>
+    <ul class="small" style="padding-left: 1.15rem; margin-top: 0;">
+      <li>{{ t.ios_install_tip }}</li>
+      <li>{{ t.android_install_tip }}</li>
+      <li><strong>{{ t.offline_assets_label }}</strong> {{ t.offline_assets_local if use_local_vendor else t.offline_assets_cdn }}</li>
+      <li><strong>{{ t.sqlite_mode_label }}</strong> <span class="mono">{{ journal_mode | upper }}</span></li>
+    </ul>
+    {% if has_ca_cert %}
+    <div class="alert alert-info small" style="margin-bottom: 0;">
+      <strong>{{ t.ca_cert_title }}</strong> {{ t.ca_cert_desc }}
+      <div style="margin-top: 0.5rem;">
+        <a href="/ca.crt" class="btn btn-sm btn-primary">{{ t.ca_cert_btn }}</a>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

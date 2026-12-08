@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    environment:
+      SWIM_DB_PATH: /data/swim_backup.db
+      SWIM_DEFAULT_LANES: "8"
+    volumes:
+      - swim_data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/Caddyfile.docker:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  swim_data:

@@ -1,0 +1,12 @@
+# Local Docker Compose Caddyfile (proxies to the FastAPI container)
+:80 {
+	encode zstd gzip
+
+	@sw path /sw.js /manifest.webmanifest
+	header @sw {
+		Cache-Control "no-cache"
+		Service-Worker-Allowed "/"
+	}
+
+	reverse_proxy app:8000
+}

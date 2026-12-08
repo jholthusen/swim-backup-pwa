@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ t.page_capture_title }} — {{ app_title }}{% endblock %}
+
+{% block content %}
+<section
+  class="card"
+  x-data="{
+    timerName: localStorage.getItem('swim_timer_name') || '',
+    saveTimerName() { localStorage.setItem('swim_timer_name', this.timerName); }
+  }"
+>
+  <div class="card-header">
+    <div>
+      <h1 class="card-title">{{ t.capture_heading }}</h1>
+      <div class="small muted">
+        {{ t.capture_keypad_hint }}
+        <span class="mono"><strong>2485</strong> &rarr; 24.85</span>,
+        <span class="mono"><strong>10452</strong> &rarr; 1:04.52</span>.
+      </div>
+    </div>
+    <div class="row" style="min-width: 180px;">
+      <input
+        type="text"
+        class="input"
+        style="min-height: 38px; font-size: 0.88rem;"
+        placeholder="{{ t.timer_initials_placeholder }}"
+        maxlength="40"
+        x-model="timerName"
+        @input="saveTimerName()"
+        aria-label="{{ t.timer_initials_aria }}"
+      >
+    </div>
+  </div>
+
+  <!-- Lane Filter Pills -->
+  <div class="pill-bar" style="margin-bottom: 0.6rem;">
+    <a
+      href="/capture?status={{ status_filter }}"
+      class="pill {% if selected_lane is none %}active{% endif %}"
+    >{{ t.all_lanes }}</a>
+    {% for lane_num in range(1, meet.default_lanes + 1) %}
+    <a
+      href="/capture?lane={{ lane_num }}&status={{ status_filter }}"
+      class="pill {% if selected_lane == lane_num %}active{% endif %}"
+    >{{ t.lane }} {{ lane_num }}</a>
+    {% endfor %}
+  </div>
+
+  <!-- Status Filter Pills -->
+  <div class="pill-bar">
+    <a
+      href="/capture?{% if selected_lane %}lane={{ selected_lane }}&{% endif %}status=pending"
+      class="pill {% if status_filter == 'pending' %}active{% endif %}"
+    >{{ t.status_pending }} ({{ counts.pending }})</a>
+    <a
+      href="/capture?{% if selected_lane %}lane={{ selected_lane }}&{% endif %}status=captured"
+      class="pill {% if status_filter == 'captured' %}active{% endif %}"
+    >{{ t.status_captured }} ({{ counts.captured }})</a>
+    <a
+      href="/capture?{% if selected_lane %}lane={{ selected_lane }}&{% endif %}status=all"
+      class="pill {% if status_filter == 'all' %}active{% endif %}"
+    >{{ t.status_all }} ({{ counts.total }})</a>
+  </div>
+</section>
+
+{% include "partials/capture_list.html" %}
+{% endblock %}

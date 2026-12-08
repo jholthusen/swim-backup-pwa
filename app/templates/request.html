@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}{{ t.page_request_title }} — {{ app_title }}{% endblock %}
+
+{% block content %}
+<script id="meet-events-data" type="application/json">{{ events_json | safe }}</script>
+<div class="grid-2">
+  <!-- Left Column: Request Backup Form -->
+  <section
+    class="card"
+    x-data="requestForm('meet-events-data', {{ meet.default_lanes }})"
+    @request-created.window="resetAfterSubmit()"
+  >
+    <div class="card-header">
+      <h1 class="card-title">{{ t.request_heading }}</h1>
+    </div>
+
+    {% if not events %}
+    <div class="alert alert-info small">
+      {{ t.no_meet_banner_prefix }}
+      <a href="/meet" style="color: inherit; font-weight: 800;">{{ t.no_meet_banner_link }}</a>.
+    </div>
+    {% endif %}
+
+    <form
+      hx-post="/htmx/requests"
+      hx-target="#requests-table-wrap"
+      hx-swap="outerHTML"
+    >
+      <!-- Select Event by Number (Numeric Keypad + Stepper) -->
+      <div class="field">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.35rem;">
+          <label for="event-number-input" style="margin: 0;">{{ t.event_number_label }}</label>
+          <span class="small muted" x-show="activeEvent" x-text="`${i18n.event_matched_prefix}${activeEvent?.event_number}`"></span>
+          <span class="small muted" x-show="!activeEvent && events.length > 0 && eventNumberInput" x-cloak>{{ t.custom_event_badge }}</span>
+        </div>
+        <div class="stepper">
+          <button type="button" class="btn btn-secondary" @click="stepEvent(-1)" aria-label="{{ t.prev_event }}">&minus;</button>
+          <input
+            id="event-number-input"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            name="event_number"
+            class="input"
+            placeholder="{{ t.event_number_placeholder }}"
+            x-model="eventNumberInput"
+            @input="onEventNumberInput()"
+            required
+          >
+          <button type="button" class="btn btn-secondary" @click="stepEvent(1)" aria-label="{{ t.next_event }}">+</button>
+        </div>
+      </div>
+
+      <!-- Event Dropdown (Synced with Event Number) -->
+      {% if events %}
+      <div class="field">
+        <label for="event-select">{{ t.event_label }}</label>
+        <select
+          id="event-select"
+          class="input"
+          x-model="selectedEventNumber"
+          @change="onEventSelectChange()"
+        >
+          <option value="">{{ t.event_custom_option }}</option>
+          {% for ev in events %}
+          <option value="{{ ev.event_number }}">
+            #{{ ev.event_number }} — {{ ev.event_name }} ({{ ev.heats }} {{ t.heat_singular if ev.heats == 1 else t.heat_plural }})
+          </option>
+          {% endfor %}
+        </select>
+        <div class="small muted" style="margin-top: 0.3rem;" x-show="activeEvent">
+          <strong x-text="activeEvent ? activeEvent.event_name : ''"></strong>
+          <template x-if="activeEvent && activeEvent.distance_m">
+            <span> · <strong x-text="`${activeEvent.distance_m}m`"></strong></span>
+          </template>
+          <template x-if="activeEvent">
+            <span x-text="` · ${activeEvent.heats} ${activeEvent.heats === 1 ? i18n.heat_singular : i18n.heat_plural}`"></span>
+          </template>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Resolved Event Name (hidden when matched from meet; editable when custom/unlisted) -->
+      <template x-if="activeEvent">
+        <input type="hidden" name="event_name" :value="activeEvent.event_name">
+      </template>
+      <template x-if="!activeEvent">
+        <div class="field">
+          <label for="custom-event-name">{{ t.event_name_label }}</label>
+          <input
+            id="custom-event-name"
+            type="text"
+            name="event_name"
+            class="input"
+            placeholder="{{ t.event_name_placeholder }}"
+            x-model="customEventName"
+            @input="onCustomNameInput()"
+          >
+        </div>
+      </template>
+
+      <!-- Heat Selector -->
+      <div class="field">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.35rem;">
+          <label for="heat-input" style="margin: 0;">{{ t.heat_number_label }}</label>
+          <span class="small muted" x-show="activeEvent" x-text="`1 ${i18n.range_to} ${maxHeats}`"></span>
+        </div>
+        <div class="stepper">
+          <button type="button" class="btn btn-secondary" @click="stepHeat(-1)" aria-label="{{ t.prev_heat }}">&minus;</button>
+          <input
+            id="heat-input"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            name="heat_number"
+            class="input"
+            x-model.number="heatNumber"
+            required
+          >
+          <button type="button" class="btn btn-secondary" @click="stepHeat(1)" aria-label="{{ t.next_heat }}">+</button>
+        </div>
+      </div>
+
+      <!-- Single-Lane Buttons (Multi-Select) -->
+      <div class="field">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.4rem;">
+          <span class="field-label" style="margin: 0;">
+            {{ t.lanes_label }}
+            <span class="muted" x-show="selectedLanes.length > 0" x-cloak x-text="`(${selectedLanes.length} ${i18n.selected_suffix})`"></span>
+          </span>
+          <div class="row" style="gap: 0.35rem;">
+            <button type="button" class="btn btn-sm btn-secondary" @click="selectAllLanes()">{{ t.all }}</button>
+            <button type="button" class="btn btn-sm btn-secondary" @click="clearLanes()">{{ t.clear }}</button>
+          </div>
+        </div>
+
+        <div class="lane-grid" role="group" aria-label="{{ t.lanes_label }}">
+          {% for lane_num in range(1, 13) %}
+          <button
+            type="button"
+            class="lane-btn"
+            x-show="{{ lane_num }} <= laneCount"
+            {% if lane_num > meet.default_lanes %}style="display: none;"{% endif %}
+            :class="{ 'selected': selectedLanes.includes({{ lane_num }}) }"
+            :aria-pressed="selectedLanes.includes({{ lane_num }})"
+            @click="toggleLane({{ lane_num }})"
+          >
+            <span>{{ t.lane }} {{ lane_num }}</span>
+            <span class="lane-sub" x-text="(supports100mSplit && splitLanes.includes({{ lane_num }})) ? '+100m' : (selectedLanes.includes({{ lane_num }}) ? i18n.selected : i18n.tap)">{{ t.tap }}</span>
+          </button>
+          {% endfor %}
+        </div>
+
+        <!-- Hidden inputs for selected lanes -->
+        <template x-for="lane in sortedSelectedLanes" :key="'h-lane-' + lane">
+          <input type="hidden" name="lanes" :value="lane">
+        </template>
+      </div>
+
+      <!-- 100m Split Time Checkboxes (only offered for events of 200m or more) -->
+      <template x-if="supports100mSplit">
+        <div class="split-box" x-show="selectedLanes.length > 0" x-cloak x-transition>
+          <div class="split-box-header">
+            <div>
+              <strong style="color: var(--split); font-size: 0.92rem;">{{ t.split_100m_heading }}</strong>
+              <div class="small muted">{{ t.split_100m_hint }}</div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              @click="toggleAllSplits()"
+              x-text="splitLanes.length === selectedLanes.length ? i18n.uncheck_all : i18n.check_all"
+            ></button>
+          </div>
+
+          <div class="split-check-grid">
+            <template x-for="lane in sortedSelectedLanes" :key="'split-' + lane">
+              <label class="split-check" :class="{ 'checked': splitLanes.includes(lane) }">
+                <input
+                  type="checkbox"
+                  name="split_100m_lanes"
+                  :value="lane"
+                  :checked="splitLanes.includes(lane)"
+                  @change="toggleSplit(lane)"
+                >
+                <span x-text="`${i18n.lane} ${lane} — 100m`"></span>
+              </label>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- Optional Note + Quick Chips -->
+      <div class="field">
+        <label for="notes-input">{{ t.note_label }}</label>
+        <input
+          id="notes-input"
+          type="text"
+          name="notes"
+          class="input"
+          placeholder="{{ t.note_placeholder }}"
+          maxlength="300"
+          x-model="notes"
+        >
+        <div class="row-wrap" style="margin-top: 0.4rem;">
+          <button type="button" class="chip" data-note="{{ t.chip_touchpad }}" @click="notes = $el.dataset.note">{{ t.chip_touchpad }}</button>
+          <button type="button" class="chip" data-note="{{ t.chip_turn }}" @click="notes = $el.dataset.note">{{ t.chip_turn }}</button>
+          <button type="button" class="chip" data-note="{{ t.chip_start }}" @click="notes = $el.dataset.note">{{ t.chip_start }}</button>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        class="btn btn-primary btn-block"
+        :disabled="selectedLanes.length === 0 || !eventNumberInput"
+      >
+        <span x-show="selectedLanes.length === 0">{{ t.select_at_least_one_lane }}</span>
+        <span
+          x-show="selectedLanes.length > 0"
+          x-cloak
+          x-text="submitButtonLabel"
+        ></span>
+      </button>
+    </form>
+  </section>
+
+  <!-- Right Column: Live Requests Log -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ t.backup_requests_heading }}</h2>
+      <div class="row" style="gap: 0.35rem;">
+        <a href="/capture" class="btn btn-sm btn-secondary">{{ t.open_capture_view }}</a>
+      </div>
+    </div>
+
+    {% include "partials/requests_table.html" %}
+  </section>
+</div>
+{% endblock %}

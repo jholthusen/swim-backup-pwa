@@ -1,0 +1,29 @@
+<div
+  id="capture-list-wrap"
+  hx-get="/partials/capture-list?status={{ status_filter }}{% if selected_lane %}&lane={{ selected_lane }}{% endif %}"
+  hx-trigger="every 4s[!window.__swimEditing]"
+  hx-swap="outerHTML"
+>
+  {% if requests_list %}
+  <div class="capture-grid">
+    {% for item in requests_list %}
+      {% include "partials/capture_card.html" %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty-state">
+    {% if status_filter == 'pending' %}
+      <strong>{{ t.all_caught_up }}</strong>
+      <p class="muted" style="margin: 0.35rem 0 0;">
+        {{ t.no_pending_requests }}{% if selected_lane %} {{ t.for_lane }} {{ selected_lane }}{% endif %}.
+        {{ t.auto_refresh_hint }}
+      </p>
+    {% else %}
+      <strong>{{ t.no_requests_found }}</strong>
+      <p class="muted" style="margin: 0.35rem 0 0;">
+        {{ t.create_request_hint_prefix }} <a href="/">{{ t.create_request_hint_link }}</a> {{ t.create_request_hint_suffix }}
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

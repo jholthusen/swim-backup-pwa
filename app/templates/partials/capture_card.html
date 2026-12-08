@@ -1,0 +1,171 @@
+<article
+  id="capture-card-{{ item.id }}"
+  class="capture-card {% if item.status == 'captured' %}is-captured{% endif %}"
+  data-pause-poll
+  data-final="{{ submitted_final if submitted_final is defined else (item.final_time_display or '') }}"
+  data-split="{{ submitted_split if submitted_split is defined else (item.split_100m_display or '') }}"
+  data-code="{{ item.result_code or 'OK' }}"
+  data-require-split="{{ 'true' if item.require_100m_split else 'false' }}"
+  x-data="captureCard($el.dataset)"
+>
+  <div class="capture-card-top">
+    <div>
+      <p class="capture-event-title">#{{ item.event_number }} {{ item.event_name }}</p>
+      <div class="row-wrap" style="margin-top: 0.25rem;">
+        <span class="badge badge-lane">{{ t.lane }} {{ item.lane_number }}</span>
+        <span class="badge" style="background: #e2e8f0; color: #0f172a;">{{ t.heat_short }} {{ item.heat_number }}</span>
+        {% if item.require_100m_split %}
+          <span class="badge badge-split">+ {{ t.col_split_100m }}</span>
+        {% endif %}
+      </div>
+    </div>
+    <div>
+      {% if item.status == 'captured' %}
+        <span class="badge badge-captured">{{ t.status_captured }}</span>
+      {% else %}
+        <span class="badge badge-pending">{{ t.status_pending }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if item.notes %}
+  <div class="small muted" style="margin-bottom: 0.65rem;">
+    {{ t.note_prefix }} <strong>{{ item.notes }}</strong>
+  </div>
+  {% endif %}
+
+  {% if card_error %}
+  <div class="alert alert-error small">{{ card_error }}</div>
+  {% endif %}
+  {% if card_saved %}
+  <div class="alert alert-success small">{{ t.backup_time_saved }}</div>
+  {% endif %}
+
+  {% if item.status == 'captured' and not card_error %}
+    <div class="captured-time-readout">
+      <span class="captured-main-time">{{ item.final_time_display }}</span>
+      {% if item.split_100m_display %}
+        <span class="captured-split-time">100m: {{ item.split_100m_display }}</span>
+      {% endif %}
+    </div>
+    <div class="row" style="justify-content: space-between;">
+      <span class="small muted">
+        {% if item.captured_by %}{{ t.saved_by }} {{ item.captured_by }}{% else %}{{ t.saved_label }}{% endif %}
+      </span>
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary"
+        hx-post="/htmx/capture/{{ item.id }}/reopen"
+        hx-target="#capture-card-{{ item.id }}"
+        hx-swap="outerHTML"
+      >{{ t.edit_time }}</button>
+    </div>
+  {% else %}
+    <form
+      hx-post="/htmx/capture/{{ item.id }}"
+      hx-target="#capture-card-{{ item.id }}"
+      hx-swap="outerHTML"
+      @submit="$el.querySelector('input[name=captured_by]').value = localStorage.getItem('swim_timer_name') || ''"
+    >
+      <input type="hidden" name="result_code" :value="resultCode">
+      <input type="hidden" name="captured_by" value="">
+
+      <!-- Result Code Quick Pills (avoid switching mobile keyboard for DNS/DNF/NT) -->
+      <div class="code-group" role="group" aria-label="{{ t.result_type_aria }}">
+        <button type="button" class="code-btn" :class="{ 'active': resultCode === 'OK' }" @click="resultCode = 'OK'">{{ t.result_time }}</button>
+        <button type="button" class="code-btn" :class="{ 'active': resultCode === 'DNS' }" @click="resultCode = 'DNS'">DNS</button>
+        <button type="button" class="code-btn" :class="{ 'active': resultCode === 'DNF' }" @click="resultCode = 'DNF'">DNF</button>
+        <button type="button" class="code-btn" :class="{ 'active': resultCode === 'NT' }" @click="resultCode = 'NT'">NT</button>
+      </div>
+
+      <template x-if="resultCode === 'OK'">
+        <div>
+          <!-- 100m Split Input (shown prominently first when requested, matching race order!) -->
+          {% if item.require_100m_split %}
+          <div class="field">
+            <label for="split-{{ item.id }}" style="color: var(--split);">
+              {{ t.split_input_label }}
+            </label>
+            <div class="time-input-wrap">
+              <input
+                id="split-{{ item.id }}"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9:.,]*"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="next"
+                name="split_100m"
+                class="time-input"
+                placeholder="{{ t.split_input_placeholder }}"
+                x-model="splitRaw"
+                @input="splitRaw = sanitizeNumeric($event.target.value)"
+                required
+              >
+              <div
+                class="time-preview"
+                :class="{
+                  'valid': splitPreview.state === 'valid' && !splitOrderError,
+                  'invalid': splitPreview.state === 'invalid' || splitOrderError
+                }"
+              >
+                <span x-text="splitOrderError ? i18n.preview_gt_final : splitPreview.text"></span>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+
+          <!-- Final Backup Time Input -->
+          <div class="field">
+            <label for="final-{{ item.id }}">{{ t.final_input_label }}</label>
+            <div class="time-input-wrap">
+              <input
+                id="final-{{ item.id }}"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9:.,]*"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="done"
+                name="final_time"
+                class="time-input"
+                placeholder="{{ t.final_input_placeholder }}"
+                x-model="finalRaw"
+                @input="finalRaw = sanitizeNumeric($event.target.value)"
+                required
+              >
+              <div
+                class="time-preview"
+                :class="{
+                  'valid': finalPreview.state === 'valid',
+                  'invalid': finalPreview.state === 'invalid'
+                }"
+              >
+                <span x-text="finalPreview.text"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="resultCode !== 'OK'">
+        <div class="alert alert-info small">
+          {{ t.non_time_notice_prefix }} {{ item.lane_number }} {{ t.non_time_notice_mid }} <strong x-text="resultCode"></strong> {{ t.non_time_notice_suffix }}
+        </div>
+      </template>
+
+      <button
+        type="submit"
+        class="btn btn-success btn-block"
+        :disabled="!canSubmit"
+      >
+        <span x-show="resultCode === 'OK'">{{ t.save_backup_time }}</span>
+        <span x-show="resultCode !== 'OK'" x-cloak x-text="`${i18n.save_as_prefix} ${resultCode}`"></span>
+      </button>
+    </form>
+  {% endif %}
+</article>

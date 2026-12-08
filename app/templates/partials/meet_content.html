@@ -1,0 +1,197 @@
+<div id="meet-content-wrap">
+  {% if flash_error %}
+  <div class="alert alert-error">{{ flash_error }}</div>
+  {% endif %}
+  {% if flash_success %}
+  <div class="alert alert-success">{{ flash_success }}</div>
+  {% endif %}
+
+  <div class="grid-2">
+    <!-- Left Column: Upload JSON / CSV + Meet Settings -->
+    <div>
+      <section class="card">
+        <div class="card-header">
+          <h1 class="card-title">{{ t.upload_meet_heading }}</h1>
+        </div>
+        <p class="muted small" style="margin-top: 0;">
+          {{ t.upload_meet_desc }}
+        </p>
+
+        <form
+          hx-post="/htmx/meet/upload"
+          hx-encoding="multipart/form-data"
+          hx-target="#meet-content-wrap"
+          hx-swap="outerHTML"
+        >
+          <div class="field">
+            <label for="meet-file">{{ t.meet_file_label }}</label>
+            <input
+              id="meet-file"
+              type="file"
+              name="file"
+              accept=".json,.csv,application/json,text/csv"
+              class="input"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label class="row" style="font-weight: 600; cursor: pointer;">
+              <input type="checkbox" name="replace_existing" checked style="width: 18px; height: 18px;">
+              <span>{{ t.replace_existing_label }}</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">{{ t.upload_import_btn }}</button>
+        </form>
+
+        <div class="row-wrap" style="margin-top: 0.75rem;">
+          <span class="small muted">{{ t.sample_templates }}</span>
+          <a href="/api/sample-meet.json" class="btn btn-sm btn-secondary">{{ t.sample_json }}</a>
+          <a href="/api/sample-meet.csv" class="btn btn-sm btn-secondary">{{ t.sample_csv }}</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">{{ t.meet_settings_heading }}</h2>
+        </div>
+        <form
+          hx-post="/htmx/meet/info"
+          hx-target="#meet-content-wrap"
+          hx-swap="outerHTML"
+        >
+          <div class="field">
+            <label for="meet-name">{{ t.meet_name_label }}</label>
+            <input id="meet-name" type="text" name="name" class="input" value="{{ meet.name }}" required>
+          </div>
+          <div class="row">
+            <div class="field" style="flex: 1;">
+              <label for="meet-date">{{ t.meet_date_label }}</label>
+              <input id="meet-date" type="text" name="meet_date" class="input" value="{{ meet.meet_date }}" placeholder="YYYY-MM-DD">
+            </div>
+            <div class="field" style="width: 135px;">
+              <label for="default-lanes">{{ t.default_lanes_label }}</label>
+              <input
+                id="default-lanes"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                name="default_lanes"
+                class="input mono"
+                value="{{ meet.default_lanes }}"
+                required
+              >
+            </div>
+          </div>
+          <div class="field">
+            <label for="meet-venue">{{ t.venue_label }}</label>
+            <input id="meet-venue" type="text" name="venue" class="input" value="{{ meet.venue }}" placeholder="{{ t.venue_placeholder }}">
+          </div>
+          <button type="submit" class="btn btn-secondary btn-block">{{ t.save_meet_settings }}</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Right Column: Loaded Events + Quick Manual Add -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">{{ t.meet_events_heading }} ({{ events | length }})</h2>
+      </div>
+
+      <form
+        hx-post="/htmx/meet/events"
+        hx-target="#meet-content-wrap"
+        hx-swap="outerHTML"
+        style="margin-bottom: 1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border-subtle);"
+      >
+        <div class="small" style="font-weight: 700; margin-bottom: 0.45rem;">{{ t.add_update_event }}</div>
+        <div class="row" style="flex-wrap: wrap;">
+          <input
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            name="event_number"
+            class="input mono"
+            style="width: 82px;"
+            placeholder="#"
+            required
+            aria-label="{{ t.event_number_label }}"
+          >
+          <input
+            type="text"
+            name="event_name"
+            class="input"
+            style="flex: 1; min-width: 160px;"
+            placeholder="{{ t.event_name_short_placeholder }}"
+            required
+            aria-label="{{ t.event_name_label }}"
+          >
+          <input
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            name="heats"
+            class="input mono"
+            style="width: 78px;"
+            value="1"
+            placeholder="{{ t.heats_placeholder }}"
+            aria-label="{{ t.col_heats }}"
+          >
+          <input
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            name="distance_m"
+            class="input mono"
+            style="width: 92px;"
+            placeholder="{{ t.dist_placeholder }}"
+            aria-label="{{ t.col_dist }}"
+          >
+          <button type="submit" class="btn btn-primary">{{ t.save }}</button>
+        </div>
+      </form>
+
+      {% if events %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{{ t.col_event_name }}</th>
+              <th>{{ t.col_heats }}</th>
+              <th>{{ t.col_dist }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in events %}
+            <tr>
+              <td class="mono"><strong>{{ ev.event_number }}</strong></td>
+              <td>{{ ev.event_name }}</td>
+              <td class="mono">{{ ev.heats }}</td>
+              <td class="mono">{% if ev.distance_m %}{{ ev.distance_m }}m{% else %}—{% endif %}</td>
+              <td style="text-align: right;">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger-ghost"
+                  hx-delete="/htmx/meet/events/{{ ev.event_number }}"
+                  hx-target="#meet-content-wrap"
+                  hx-swap="outerHTML"
+                  hx-confirm="{{ t.remove_event_confirm.format(event=ev.event_number, name=ev.event_name) }}"
+                  aria-label="{{ t.remove_event_aria }}"
+                >&times;</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        {{ t.no_events_loaded }}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>

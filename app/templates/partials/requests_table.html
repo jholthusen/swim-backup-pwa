@@ -1,0 +1,108 @@
+<div
+  id="requests-table-wrap"
+  hx-get="/partials/requests-table?status={{ status_filter }}"
+  hx-trigger="every 5s"
+  hx-swap="outerHTML"
+>
+  {% if flash_error %}
+  <div class="alert alert-error">{{ flash_error }}</div>
+  {% endif %}
+  {% if flash_success %}
+  <div class="alert alert-success">{{ flash_success }}</div>
+  {% endif %}
+
+  <div class="pill-bar" style="margin-bottom: 0.75rem;">
+    <button
+      type="button"
+      class="pill {% if status_filter == 'all' %}active{% endif %}"
+      hx-get="/partials/requests-table?status=all"
+      hx-target="#requests-table-wrap"
+      hx-swap="outerHTML"
+    >{{ t.status_all }} ({{ counts.total }})</button>
+    <button
+      type="button"
+      class="pill {% if status_filter == 'pending' %}active{% endif %}"
+      hx-get="/partials/requests-table?status=pending"
+      hx-target="#requests-table-wrap"
+      hx-swap="outerHTML"
+    >{{ t.status_pending }} ({{ counts.pending }})</button>
+    <button
+      type="button"
+      class="pill {% if status_filter == 'captured' %}active{% endif %}"
+      hx-get="/partials/requests-table?status=captured"
+      hx-target="#requests-table-wrap"
+      hx-swap="outerHTML"
+    >{{ t.status_captured }} ({{ counts.captured }})</button>
+  </div>
+
+  {% if requests_list %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t.col_event_heat }}</th>
+          <th>{{ t.col_lane }}</th>
+          <th>{{ t.col_status }}</th>
+          <th>{{ t.col_backup_time }}</th>
+          <th>{{ t.col_split_100m }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in requests_list %}
+        <tr>
+          <td>
+            <strong>#{{ item.event_number }} {{ item.event_name }}</strong>
+            <div class="small muted">
+              {{ t.heat_short }} {{ item.heat_number }}
+              {% if item.notes %} · {{ item.notes }}{% endif %}
+            </div>
+          </td>
+          <td>
+            <span class="badge badge-lane">{{ t.lane_short }}{{ item.lane_number }}</span>
+          </td>
+          <td>
+            {% if item.status == 'captured' %}
+              <span class="badge badge-captured">{{ t.status_captured }}</span>
+            {% else %}
+              <span class="badge badge-pending">{{ t.status_pending }}</span>
+            {% endif %}
+          </td>
+          <td class="mono" style="font-weight: 800;">
+            {% if item.final_time_display %}
+              {{ item.final_time_display }}
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td class="mono">
+            {% if item.split_100m_display %}
+              <strong style="color: var(--split);">{{ item.split_100m_display }}</strong>
+            {% elif item.require_100m_split %}
+              <span class="badge badge-split">{{ t.split_req_badge }}</span>
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <button
+              type="button"
+              class="btn btn-sm btn-danger-ghost"
+              hx-delete="/htmx/requests/{{ item.id }}?status={{ status_filter }}"
+              hx-target="#requests-table-wrap"
+              hx-swap="outerHTML"
+              hx-confirm="{{ t.delete_request_confirm.format(event=item.event_number, heat=item.heat_number, lane=item.lane_number) }}"
+              aria-label="{{ t.delete_request_aria }}"
+            >&times;</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    {{ t.empty_requests }}
+  </div>
+  {% endif %}
+</div>

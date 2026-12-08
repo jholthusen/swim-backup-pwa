@@ -1,0 +1,44 @@
+# Caddy reverse proxy configuration for Swim Backup Timer PWA on Raspberry Pi.
+#
+# Provides:
+#   - Local HTTPS (tls internal) on https://swimbackup.local for full PWA installability
+#     (Service Workers & Add to Home Screen require HTTPS on mobile phones over LAN).
+#   - HTTP (:80) access for downloading the local Caddy CA certificate (/ca.crt)
+#     and for devices using plain HTTP on the pool LAN.
+
+{
+	local_certs
+}
+
+https://swimbackup.local, https://localhost {
+	tls internal
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+	}
+
+	@sw path /sw.js /manifest.webmanifest
+	header @sw {
+		Cache-Control "no-cache"
+		Service-Worker-Allowed "/"
+	}
+
+	@static path /static/*
+	header @static Cache-Control "public, max-age=86400"
+
+	reverse_proxy 127.0.0.1:8000
+}
+
+:80 {
+	encode zstd gzip
+
+	@sw path /sw.js /manifest.webmanifest
+	header @sw {
+		Cache-Control "no-cache"
+		Service-Worker-Allowed "/"
+	}
+
+	reverse_proxy 127.0.0.1:8000
+}

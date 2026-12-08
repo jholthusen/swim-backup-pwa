@@ -1,0 +1,23 @@
+# HTTP-only Caddy reverse proxy configuration for Swim Backup Timer PWA.
+# Use this when you do not want to install a local HTTPS CA certificate on phones.
+# Note: Mobile browsers require HTTPS for full Service Worker offline caching over LAN.
+
+:80 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+	}
+
+	@sw path /sw.js /manifest.webmanifest
+	header @sw {
+		Cache-Control "no-cache"
+		Service-Worker-Allowed "/"
+	}
+
+	@static path /static/*
+	header @static Cache-Control "public, max-age=86400"
+
+	reverse_proxy 127.0.0.1:8000
+}
