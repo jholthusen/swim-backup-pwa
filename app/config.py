@@ -29,3 +29,13 @@ def has_local_vendor_assets() -> bool:
     return (VENDOR_DIR / "htmx.min.js").is_file() and (
         VENDOR_DIR / "alpine.min.js"
     ).is_file()
+
+
+def get_asset_version() -> str:
+    """Return a cache-busting token derived from static JS/CSS mtimes."""
+    mtimes: list[int] = []
+    for rel in ("js/app.js", "css/app.css"):
+        path = STATIC_DIR / rel
+        if path.is_file():
+            mtimes.append(int(path.stat().st_mtime))
+    return str(max(mtimes) if mtimes else 1)

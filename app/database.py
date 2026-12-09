@@ -321,6 +321,7 @@ class Database:
         split_100m_lanes: list[int] | None = None,
         event_name: str | None = None,
         notes: str = "",
+        is_custom_event: bool = False,
     ) -> list[dict[str, Any]]:
         """Create one backup request row per selected lane in a single transaction."""
         split_set = set(split_100m_lanes or [])
@@ -329,17 +330,26 @@ class Database:
         created: list[dict[str, Any]] = []
 
         with self.connection() as conn:
-            ev_row = conn.execute(
-                "SELECT event_name, distance_m FROM events WHERE event_number = ?",
-                (int(event_number),),
-            ).fetchone()
+            ev_row = (
+                None
+                if is_custom_event
+                else conn.execute(
+                    "SELECT event_name, distance_m FROM events WHERE event_number = ?",
+                    (int(event_number),),
+                ).fetchone()
+            )
 
             resolved_name = (event_name or "").strip()
             if not resolved_name:
                 resolved_name = ev_row["event_name"] if ev_row else f"Event {event_number}"
 
             resolved_distance = ev_row["distance_m"] if ev_row else None
-            if split_set and not supports_100m_split(resolved_distance, resolved_name):
+            is_listed_event = (ev_row is not None) and (not is_custom_event)
+            if (
+                split_set
+                and is_listed_event
+                and not supports_100m_split(resolved_distance, resolved_name)
+            ):
                 raise ValueError(
                     "100m split times are only available for events of 200m or more."
                 )

@@ -10,7 +10,13 @@ from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import APP_TITLE, CA_CERT_PATH, TEMPLATES_DIR, has_local_vendor_assets
+from app.config import (
+    APP_TITLE,
+    CA_CERT_PATH,
+    TEMPLATES_DIR,
+    get_asset_version,
+    has_local_vendor_assets,
+)
 from app.database import db
 from app.i18n import (
     LANG_COOKIE,
@@ -50,6 +56,7 @@ def _base_context(request: Request, active_page: str) -> dict[str, Any]:
             "counts": counts,
             "use_local_vendor": has_local_vendor_assets(),
             "has_ca_cert": CA_CERT_PATH.is_file(),
+            "asset_version": get_asset_version(),
         }
     )
     return ctx
@@ -191,6 +198,7 @@ async def htmx_create_request(request: Request) -> HTMLResponse:
     form = await request.form()
     raw_event_num = str(form.get("event_number", "")).strip()
     raw_event_name = str(form.get("event_name", "")).strip()
+    is_custom_event = str(form.get("custom_event", "0")).strip() == "1"
     raw_heat = str(form.get("heat_number", "1")).strip()
     notes = str(form.get("notes", "")).strip()
 
@@ -223,6 +231,7 @@ async def htmx_create_request(request: Request) -> HTMLResponse:
             split_100m_lanes=split_lanes,
             event_name=raw_event_name or None,
             notes=notes,
+            is_custom_event=is_custom_event,
         )
         lane_str = ", ".join(str(x) for x in lanes)
         lane_prefix = t["lane_short"]

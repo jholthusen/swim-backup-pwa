@@ -8,6 +8,7 @@ Type=simple
 User=swimbackup
 Group=swimbackup
 WorkingDirectory=/opt/swim-backup-pwa
+Environment=PYTHONPATH=/opt/swim-backup-pwa
 Environment=SWIM_DB_PATH=/var/lib/swim-backup-pwa/swim_backup.db
 Environment=SWIM_DEFAULT_LANES=8
 Environment=SWIM_CA_CERT_PATH=/etc/swim-backup-pwa/caddy-root.crt

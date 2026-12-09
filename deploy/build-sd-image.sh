@@ -240,6 +240,7 @@ method=auto
 [ipv6]
 method=auto
 EOF
+    chown 0:0 "${NM_FILE}"
     chmod 600 "${NM_FILE}"
   else
     # Legacy wpa_supplicant (Bullseye)
@@ -254,6 +255,14 @@ network={
 }
 EOF
   fi
+fi
+
+echo "==> Pre-configuring hostname (${HOSTNAME_LABEL}.local) in image..."
+echo "${HOSTNAME_LABEL}" > "${MNT_ROOT}/etc/hostname"
+if [[ -f "${MNT_ROOT}/etc/hosts" ]] && grep -qE '^127\.0\.1\.1' "${MNT_ROOT}/etc/hosts"; then
+  sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t${HOSTNAME_LABEL}/" "${MNT_ROOT}/etc/hosts"
+else
+  printf "127.0.1.1\t%s\n" "${HOSTNAME_LABEL}" >> "${MNT_ROOT}/etc/hosts"
 fi
 
 INSTALL_ARGS=(
@@ -321,6 +330,8 @@ ConditionPathExists=!/var/lib/swim-backup-pwa/.firstboot-done
 
 [Service]
 Type=oneshot
+WorkingDirectory=/opt/swim-backup-pwa
+TimeoutStartSec=900
 ExecStart=/opt/swim-backup-pwa/deploy/install-raspbian.sh ${INSTALL_ARGS[*]}
 ExecStartPost=/bin/touch /var/lib/swim-backup-pwa/.firstboot-done
 RemainAfterExit=yes

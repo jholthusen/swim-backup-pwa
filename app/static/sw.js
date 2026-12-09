@@ -1,4 +1,4 @@
-const CACHE_NAME = "swim-backup-pwa-v1";
+const CACHE_NAME = "swim-backup-pwa-v2";
 const APP_SHELL = [
   "/static/css/app.css",
   "/static/js/app.js",
@@ -42,21 +42,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: cache-first with background refresh
+  // Static assets: network-first so updates take effect immediately, with offline cache fallback
   if (url.pathname.startsWith("/static/")) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const networkFetch = fetch(req)
-          .then((resp) => {
-            if (resp && resp.ok) {
-              const copy = resp.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-            }
-            return resp;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+      fetch(req)
+        .then((resp) => {
+          if (resp && resp.ok) {
+            const copy = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }

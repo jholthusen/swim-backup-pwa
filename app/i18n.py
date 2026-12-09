@@ -401,8 +401,29 @@ def detect_language(request: Request) -> str:
     return "en"
 
 
-def get_translations(lang: str) -> dict[str, str]:
-    return TRANSLATIONS.get(lang, TRANSLATIONS["en"])
+class TranslationCatalog:
+    """Attribute- and key-accessible translation bundle without dict method collisions."""
+
+    __slots__ = ("_data",)
+
+    def __init__(self, data: dict[str, str]) -> None:
+        object.__setattr__(self, "_data", data)
+
+    def __getitem__(self, key: str) -> str:
+        return self._data[key]
+
+    def __getattr__(self, name: str) -> str:
+        try:
+            return self._data[name]
+        except KeyError as exc:
+            raise AttributeError(name) from exc
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._data
+
+
+def get_translations(lang: str) -> TranslationCatalog:
+    return TranslationCatalog(TRANSLATIONS.get(lang, TRANSLATIONS["en"]))
 
 
 def get_client_translations(lang: str) -> dict[str, Any]:

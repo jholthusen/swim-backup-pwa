@@ -93,6 +93,7 @@ sudo ./deploy/build-sd-image.sh \
   --mode firstboot \
   --hostname swimbackup \
   --enable-ssh
+  --compress
 ```
 
 ### Flash the Generated Image to an SD Card

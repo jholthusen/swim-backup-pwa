@@ -73,9 +73,32 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
+echo "==> Configuring hostname (${HOSTNAME_LABEL}.local)..."
+echo "${HOSTNAME_LABEL}" > /etc/hostname
+if grep -qE '^127\.0\.1\.1' /etc/hosts; then
+  sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t${HOSTNAME_LABEL}/" /etc/hosts
+else
+  printf "127.0.1.1\t%s\n" "${HOSTNAME_LABEL}" >> /etc/hosts
+fi
+if [[ "${IN_CHROOT}" -eq 0 ]]; then
+  hostnamectl set-hostname "${HOSTNAME_LABEL}" 2>/dev/null || hostname "${HOSTNAME_LABEL}" 2>/dev/null || true
+fi
+
 echo "==> Installing system dependencies..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
+# Retry apt-get update briefly on firstboot in case DHCP/DNS is still settling
+for attempt in 1 2 3 4 5; do
+  if apt-get update; then
+    break
+  fi
+  if [[ "${attempt}" -eq 5 ]]; then
+    echo "ERROR: apt-get update failed after ${attempt} attempts." >&2
+    exit 1
+  fi
+  echo "apt-get update failed (attempt ${attempt}/5); retrying in 5s..."
+  sleep 5
+done
+
 apt-get install -y --no-install-recommends \
   python3 \
   python3-venv \
@@ -124,16 +147,20 @@ fi
 echo "==> Setting up Python virtual environment..."
 python3 -m venv "${APP_DIR}/.venv"
 "${APP_DIR}/.venv/bin/pip" install --upgrade pip
-"${APP_DIR}/.venv/bin/pip" install --no-cache-dir -r "${APP_DIR}/requirements.txt"
+"${APP_DIR}/.venv/bin/pip" install --no-cache-dir --prefer-binary -r "${APP_DIR}/requirements.txt"
 
 echo "==> Downloading offline HTMX & Alpine.js vendor assets..."
 chmod +x "${APP_DIR}/scripts/download-vendor.sh"
 "${APP_DIR}/scripts/download-vendor.sh" "${APP_DIR}/app/static/vendor"
 
 echo "==> Initializing SQLite database in WAL mode..."
-SWIM_DB_PATH="${DATA_DIR}/swim_backup.db" \
-SWIM_DEFAULT_LANES="${DEFAULT_LANES}" \
-"${APP_DIR}/.venv/bin/python" -c "from app.database import db; mode = db.init_db(); print('SQLite journal_mode:', mode)"
+(
+  cd "${APP_DIR}"
+  PYTHONPATH="${APP_DIR}" \
+  SWIM_DB_PATH="${DATA_DIR}/swim_backup.db" \
+  SWIM_DEFAULT_LANES="${DEFAULT_LANES}" \
+  "${APP_DIR}/.venv/bin/python" -c "from app.database import db; mode = db.init_db(); print('SQLite journal_mode:', mode)"
+)
 
 chown -R swimbackup:swimbackup "${APP_DIR}" "${DATA_DIR}"
 chmod 750 "${DATA_DIR}"
@@ -158,19 +185,11 @@ else
   mkdir -p /etc/systemd/system/caddy.service.d
   cat <<'EOF' > /etc/systemd/system/caddy.service.d/export-root-ca.conf
 [Service]
-ExecStartPost=/bin/sh -c 'for i in 1 2 3 4 5; do if [ -f /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ]; then cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /etc/swim-backup-pwa/caddy-root.crt && chmod 644 /etc/swim-backup-pwa/caddy-root.crt && exit 0; fi; sleep 1; done; exit 0'
+ExecStartPost=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do if [ -f /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ]; then cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /etc/swim-backup-pwa/caddy-root.crt && chmod 644 /etc/swim-backup-pwa/caddy-root.crt && exit 0; fi; sleep 1; done; exit 0'
 EOF
 fi
 
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-
-echo "==> Configuring hostname (${HOSTNAME_LABEL}.local)..."
-echo "${HOSTNAME_LABEL}" > /etc/hostname
-if grep -qE '^127\.0\.1\.1' /etc/hosts; then
-  sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t${HOSTNAME_LABEL}/" /etc/hosts
-else
-  printf "127.0.1.1\t%s\n" "${HOSTNAME_LABEL}" >> /etc/hosts
-fi
 
 if [[ "${IN_CHROOT}" -eq 1 ]]; then
   echo "==> Enabling services for next boot (chroot mode)..."
@@ -182,17 +201,25 @@ if [[ "${IN_CHROOT}" -eq 1 ]]; then
 fi
 
 echo "==> Reloading and starting services..."
-hostnamectl set-hostname "${HOSTNAME_LABEL}" 2>/dev/null || true
 systemctl daemon-reload
-systemctl enable --now avahi-daemon.service
-systemctl enable --now swim-backup.service
-systemctl enable --now caddy.service
-systemctl restart swim-backup.service
-systemctl restart caddy.service
+systemctl enable avahi-daemon.service
+systemctl enable swim-backup.service
+systemctl enable caddy.service
+systemctl restart --no-block avahi-daemon.service
+systemctl restart --no-block swim-backup.service
+systemctl restart --no-block caddy.service
 
 echo "==> Verifying health endpoint..."
-sleep 2
-if curl -fsS http://127.0.0.1:8000/api/health; then
+HEALTH_OK=0
+for attempt in $(seq 1 20); do
+  if curl -fsS http://127.0.0.1:8000/api/health; then
+    HEALTH_OK=1
+    break
+  fi
+  sleep 1
+done
+
+if [[ "${HEALTH_OK}" -eq 1 ]]; then
   echo ""
   echo "============================================================"
   echo " Swim Backup Timer PWA installed successfully!"
@@ -204,6 +231,6 @@ if curl -fsS http://127.0.0.1:8000/api/health; then
   echo " Database:    ${DATA_DIR}/swim_backup.db (SQLite WAL)"
   echo "============================================================"
 else
-  echo "WARNING: Service did not respond on 127.0.0.1:8000 yet. Check: journalctl -u swim-backup -n 50" >&2
+  echo "WARNING: Service did not respond on 127.0.0.1:8000 after 20s. Check: journalctl -u swim-backup -n 50" >&2
   exit 1
 fi

@@ -276,18 +276,19 @@ def test_100m_split_restricted_to_200m_or_more(client: TestClient) -> None:
     assert r_relay.status_code == 201
     assert r_relay.json()["created"][0]["require_100m_split"] == 1
 
-    # Custom event < 200m inferred from name rejects 100m split
-    r_custom_short = client.post(
+    # Custom / unlisted event always allows 100m split (even without distance in name)
+    r_custom_split = client.post(
         "/api/requests",
         json={
             "event_number": 99,
-            "event_name": "Men 100m Breaststroke",
+            "event_name": "Exhibition Race",
             "heat_number": 1,
             "lanes": [2],
             "split_100m_lanes": [2],
         },
     )
-    assert r_custom_short.status_code == 400
+    assert r_custom_split.status_code == 201
+    assert r_custom_split.json()["created"][0]["require_100m_split"] == 1
 
 
 def test_german_translation_and_language_switcher(client: TestClient) -> None:
@@ -337,6 +338,52 @@ def test_german_translation_and_language_switcher(client: TestClient) -> None:
     en_home = client.get("/")
     assert '<html lang="en">' in en_home.text
     assert "Request Backup Time" in en_home.text
+    assert ">Clear</button>" in en_home.text
+    assert "built-in method" not in en_home.text
+    assert ">Leeren</button>" in auto_de.text
+    assert "built-in method" not in auto_de.text
+
+
+def test_custom_event_does_not_reuse_previous_listed_event_name(client: TestClient) -> None:
+    csv_bytes = b"event_number,event_name,heats,distance_m\n1,Women 50m Freestyle,4,50\n"
+    up = client.post(
+        "/api/meet/upload",
+        files={"file": ("meet.csv", csv_bytes, "text/csv")},
+        data={"replace_existing": "true"},
+    )
+    assert up.status_code == 200
+
+    # Submitting custom_event=1 with blank name for event #1 must NOT reuse "Women 50m Freestyle"
+    resp = client.post(
+        "/htmx/requests",
+        data={
+            "event_number": "1",
+            "event_name": "",
+            "custom_event": "1",
+            "heat_number": "1",
+            "lanes": ["2"],
+        },
+    )
+    assert resp.status_code == 200
+    assert "Women 50m Freestyle" not in resp.text
+    assert "Event 1" in resp.text
+
+    # Submitting custom_event=1 with no distance in name still allows 100m split
+    resp2 = client.post(
+        "/htmx/requests",
+        data={
+            "event_number": "1",
+            "event_name": "Special Exhibition",
+            "custom_event": "1",
+            "heat_number": "1",
+            "lanes": ["3"],
+            "split_100m_lanes": ["3"],
+        },
+    )
+    assert resp2.status_code == 200
+    assert "Special Exhibition" in resp2.text
+    assert "100m req" in resp2.text
+
 
 
 

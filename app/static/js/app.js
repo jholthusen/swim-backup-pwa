@@ -157,8 +157,9 @@ window.requestForm = function (eventsElementId, defaultLanes) {
     i18n: window.getI18n(),
     events: Array.isArray(eventsList) ? eventsList : [],
     defaultLanes: defaultLanes || 8,
+    isCustomEvent: !Array.isArray(eventsList) || eventsList.length === 0,
     eventNumberInput: initialNum,
-    selectedEventNumber: initialNum,
+    selectedEventNumber: Array.isArray(eventsList) && eventsList.length > 0 ? initialNum : "",
     customEventName: "",
     heatNumber: 1,
     selectedLanes: [],
@@ -172,6 +173,7 @@ window.requestForm = function (eventsElementId, defaultLanes) {
     },
 
     get activeEvent() {
+      if (this.isCustomEvent) return null;
       const cleaned = String(this.eventNumberInput || "").trim();
       if (!cleaned) return null;
       return (
@@ -199,6 +201,15 @@ window.requestForm = function (eventsElementId, defaultLanes) {
       return Array.from({ length: this.laneCount }, (_, i) => i + 1);
     },
 
+    get nextCustomEventNumber() {
+      if (!this.events.length) return "1";
+      const maxNum = this.events.reduce(
+        (max, ev) => Math.max(max, Number(ev.event_number) || 0),
+        0
+      );
+      return String(Math.min(9999, maxNum + 1));
+    },
+
     get resolvedDistanceM() {
       if (this.activeEvent && this.activeEvent.distance_m) {
         return Number(this.activeEvent.distance_m);
@@ -207,6 +218,7 @@ window.requestForm = function (eventsElementId, defaultLanes) {
     },
 
     get supports100mSplit() {
+      if (!this.activeEvent) return true;
       return this.resolvedDistanceM !== null && this.resolvedDistanceM >= 200;
     },
 
@@ -223,20 +235,33 @@ window.requestForm = function (eventsElementId, defaultLanes) {
     onEventNumberInput() {
       const digits = String(this.eventNumberInput || "").replace(/[^0-9]/g, "");
       this.eventNumberInput = digits;
-      const matched = this.events.find((e) => String(e.event_number) === digits);
-      this.selectedEventNumber = matched ? String(matched.event_number) : "";
+      if (this.isCustomEvent) {
+        this.selectedEventNumber = "";
+      } else {
+        const matched = this.events.find((e) => String(e.event_number) === digits);
+        this.selectedEventNumber = matched ? String(matched.event_number) : "";
+      }
       this.onEventChange();
     },
 
-    onEventSelectChange() {
-      if (this.selectedEventNumber) {
-        this.eventNumberInput = String(this.selectedEventNumber);
+    onEventSelectChange(val) {
+      const chosen =
+        val !== undefined ? String(val) : String(this.selectedEventNumber || "");
+      this.selectedEventNumber = chosen;
+      if (chosen) {
+        this.isCustomEvent = false;
+        this.eventNumberInput = chosen;
+        this.customEventName = "";
+      } else {
+        this.isCustomEvent = true;
+        this.eventNumberInput = this.nextCustomEventNumber;
+        this.customEventName = "";
       }
       this.onEventChange();
     },
 
     stepEvent(delta) {
-      if (this.events.length > 0) {
+      if (!this.isCustomEvent && this.events.length > 0) {
         const curIdx = this.events.findIndex(
           (e) => String(e.event_number) === String(this.eventNumberInput)
         );
@@ -248,7 +273,7 @@ window.requestForm = function (eventsElementId, defaultLanes) {
           return;
         }
       }
-      const current = parseInt(this.eventNumberInput || "1", 10) || 1;
+      const current = parseInt(this.eventNumberInput || "0", 10) || 0;
       const next = Math.max(1, Math.min(9999, current + delta));
       this.eventNumberInput = String(next);
       this.onEventNumberInput();

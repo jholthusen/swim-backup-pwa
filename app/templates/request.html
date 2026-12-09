@@ -59,7 +59,7 @@
           id="event-select"
           class="input"
           x-model="selectedEventNumber"
-          @change="onEventSelectChange()"
+          @change="onEventSelectChange($event.target.value)"
         >
           <option value="">{{ t.event_custom_option }}</option>
           {% for ev in events %}
@@ -81,6 +81,7 @@
       {% endif %}
 
       <!-- Resolved Event Name (hidden when matched from meet; editable when custom/unlisted) -->
+      <input type="hidden" name="custom_event" :value="activeEvent ? '0' : '1'">
       <template x-if="activeEvent">
         <input type="hidden" name="event_name" :value="activeEvent.event_name">
       </template>
