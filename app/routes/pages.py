@@ -12,10 +12,10 @@ from fastapi.templating import Jinja2Templates
 
 from app.config import (
     APP_TITLE,
-    CA_CERT_PATH,
     TEMPLATES_DIR,
     get_asset_version,
     has_local_vendor_assets,
+    resolve_ca_cert_path,
 )
 from app.database import db
 from app.i18n import (
@@ -55,7 +55,7 @@ def _base_context(request: Request, active_page: str) -> dict[str, Any]:
             "meet": meet,
             "counts": counts,
             "use_local_vendor": has_local_vendor_assets(),
-            "has_ca_cert": CA_CERT_PATH.is_file(),
+            "has_ca_cert": resolve_ca_cert_path() is not None,
             "asset_version": get_asset_version(),
         }
     )

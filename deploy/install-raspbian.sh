@@ -131,6 +131,7 @@ if ! id -u swimbackup >/dev/null 2>&1; then
 fi
 
 mkdir -p "${APP_DIR}" "${DATA_DIR}" /etc/swim-backup-pwa
+chmod 755 /etc/swim-backup-pwa
 
 if [[ "$(realpath "${SRC_DIR}")" != "$(realpath "${APP_DIR}")" ]]; then
   echo "==> Copying application files to ${APP_DIR}..."
@@ -181,11 +182,14 @@ else
     "${APP_DIR}/deploy/Caddyfile" \
     > /etc/caddy/Caddyfile
 
-  # Export ONLY the public Caddy local CA root certificate so /ca.crt works without exposing private keys
+  # Export ONLY the public Caddy local CA root certificate so /ca.crt works without exposing private keys.
+  # Uses '+' (run as root) + ReadWritePaths so it succeeds under caddy.service's User=caddy and ProtectSystem=full,
+  # and searches /var/lib/caddy to handle both Debian distro Caddy and official Caddy PKI paths.
   mkdir -p /etc/systemd/system/caddy.service.d
   cat <<'EOF' > /etc/systemd/system/caddy.service.d/export-root-ca.conf
 [Service]
-ExecStartPost=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do if [ -f /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt ]; then cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /etc/swim-backup-pwa/caddy-root.crt && chmod 644 /etc/swim-backup-pwa/caddy-root.crt && exit 0; fi; sleep 1; done; exit 0'
+ReadWritePaths=/etc/swim-backup-pwa
+ExecStartPost=+/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do CERT=$(find /var/lib/caddy -maxdepth 5 -path "*/pki/authorities/local/root.crt" 2>/dev/null | head -n 1); if [ -n "$CERT" ] && [ -f "$CERT" ]; then install -m 644 "$CERT" /etc/swim-backup-pwa/caddy-root.crt && exit 0; fi; sleep 1; done; exit 0'
 EOF
 fi
 
