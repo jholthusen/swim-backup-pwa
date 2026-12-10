@@ -3,7 +3,7 @@
 This guide covers two ways to deploy **Swim Backup Timer PWA** on a Raspberry Pi:
 
 1. **Install on a running vanilla Raspberry Pi OS (Raspbian)** using [`install-raspbian.sh`](install-raspbian.sh)
-2. **Pre-bake a ready-to-flash Raspbian SD card `.img`** using [`build-sd-image.sh`](build-sd-image.sh)
+2. **Use a special image from**
 
 Both options deploy the exact same lightweight stack:
 - **Reverse Proxy:** Caddy (`:80` + local HTTPS `:443` via `tls internal`)
@@ -17,7 +17,7 @@ Both options deploy the exact same lightweight stack:
 
 ### Prerequisites
 - Any Raspberry Pi (Pi Zero 2 W, Pi 3, Pi 4, or Pi 5) running a fresh **Raspberry Pi OS Lite (64-bit or 32-bit, Bookworm/Trixie)**.
-- Temporary internet connection during installation (to download apt packages, Python wheels, and vendor JS). Once installed, the app runs completely offline on local pool Wi-Fi.
+- Temporary internet connection during installation (to download apt packages, Python wheels, and vendor JS). Once installed, the app runs completely offline on local pool network.
 
 ### Step-by-Step Instructions
 
@@ -50,51 +50,10 @@ Both options deploy the exact same lightweight stack:
 
 ## Option 2: Build a Custom Raspbian SD Card Image (`.img`)
 
-Use [`build-sd-image.sh`](build-sd-image.sh) on a **Linux host, WSL2 (Ubuntu/Debian), or another Raspberry Pi** to inject the app directly into a vanilla Raspberry Pi OS `.img` or `.img.xz` file.
+### Download the latest ISO image
 
-### Prerequisites on the Build Host (Debian / Ubuntu / WSL2)
+- 
 
-```bash
-sudo apt-get update
-sudo apt-get install -y parted e2fsprogs util-linux rsync xz-utils qemu-user-static binfmt-support
-```
-
-> **Note:** If you do not want to install QEMU (`qemu-user-static`), pass `--mode firstboot` — the script will inject the app and a one-shot systemd installer that automatically provisions the Pi on its first boot.
-
-### Download a Vanilla Raspberry Pi OS Lite Image
-
-Download the latest image from [raspberrypi.com/software/operating-systems](https://www.raspberrypi.com/software/operating-systems/), for example:
-`2025-05-13-raspios-bookworm-arm64-lite.img.xz`
-
-### Build the Ready-to-Flash Image (Full Pre-Baked Chroot Mode)
-
-```bash
-chmod +x deploy/build-sd-image.sh
-sudo ./deploy/build-sd-image.sh \
-  --input ~/Downloads/2025-05-13-raspios-bookworm-arm64-lite.img.xz \
-  --output ./dist/swim-backup-raspbian.img \
-  --mode chroot \
-  --expand-mb 1024 \
-  --hostname swimbackup \
-  --lanes 8 \
-  --enable-ssh \
-  --wifi-ssid "PoolMeetWiFi" \
-  --wifi-pass "YourPoolPassword" \
-  --wifi-country DE \
-  --compress
-```
-
-### Fast Zero-QEMU Alternative (First-Boot Mode)
-
-```bash
-sudo ./deploy/build-sd-image.sh \
-  --input ~/Downloads/2025-05-13-raspios-bookworm-arm64-lite.img.xz \
-  --output ./dist/swim-backup-raspbian-firstboot.img \
-  --mode firstboot \
-  --hostname swimbackup \
-  --enable-ssh
-  --compress
-```
 
 ### Flash the Generated Image to an SD Card
 

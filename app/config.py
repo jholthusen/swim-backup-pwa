@@ -19,9 +19,32 @@ APP_TITLE = os.environ.get("SWIM_APP_TITLE", "Swim Backup Timer")
 CA_CERT_PATH = Path(
     os.environ.get(
         "SWIM_CA_CERT_PATH",
-        "/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt",
+        "/etc/swim-backup-pwa/caddy-root.crt",
     )
 )
+
+CA_CERT_FALLBACK_PATHS = (
+    Path("/etc/swim-backup-pwa/caddy-root.crt"),
+    Path("/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt"),
+    Path("/var/lib/caddy/caddy/pki/authorities/local/root.crt"),
+    Path("/var/lib/caddy/pki/authorities/local/root.crt"),
+)
+
+
+def resolve_ca_cert_path() -> Path | None:
+    """Return the first readable Caddy local Root CA certificate path, if present."""
+    candidates = [CA_CERT_PATH, *CA_CERT_FALLBACK_PATHS]
+    seen: set[Path] = set()
+    for path in candidates:
+        if path in seen:
+            continue
+        seen.add(path)
+        try:
+            if path.is_file():
+                return path
+        except OSError:
+            continue
+    return None
 
 
 def has_local_vendor_assets() -> bool:

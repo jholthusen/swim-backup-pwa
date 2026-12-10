@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app.config import APP_TITLE, CA_CERT_PATH, STATIC_DIR
+from app.config import APP_TITLE, STATIC_DIR, resolve_ca_cert_path
 from app.database import db
 from app.routes import api, pages
 
@@ -51,13 +51,14 @@ def create_app() -> FastAPI:
     @app.get("/ca.crt", include_in_schema=False)
     def download_local_ca() -> Response:
         """Serve Caddy's local root CA cert so mobile devices can trust local LAN HTTPS."""
-        if not CA_CERT_PATH.is_file():
+        cert_path = resolve_ca_cert_path()
+        if cert_path is None:
             raise HTTPException(
                 status_code=404,
                 detail="Local Caddy Root CA certificate not found on this host.",
             )
         return FileResponse(
-            CA_CERT_PATH,
+            cert_path,
             media_type="application/x-x509-ca-cert",
             filename="swim-backup-local-ca.crt",
         )

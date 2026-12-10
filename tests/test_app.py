@@ -385,6 +385,21 @@ def test_custom_event_does_not_reuse_previous_listed_event_name(client: TestClie
     assert "100m req" in resp2.text
 
 
+def test_ca_crt_download_endpoint(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_cert = tmp_path / "caddy-root.crt"
+    fake_cert.write_text("-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n")
+    monkeypatch.setattr("app.config.CA_CERT_PATH", fake_cert)
+    monkeypatch.setattr("app.config.CA_CERT_FALLBACK_PATHS", ())
+
+    resp = client.get("/ca.crt")
+    assert resp.status_code == 200
+    assert "BEGIN CERTIFICATE" in resp.text
+    assert "x-x509-ca-cert" in resp.headers.get("content-type", "")
+
+
+
 def test_parse_and_upload_german_startlist_csv(client: TestClient) -> None:
     startlist_csv = (
         "Wk;WkTyp;WkName;Lauf;Bahn;Bahnseite;Nachname;Vorname;Jahrgang;DsvId;Geschlecht;"
