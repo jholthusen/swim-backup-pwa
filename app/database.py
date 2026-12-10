@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -68,6 +68,11 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def today_iso() -> str:
+    """Return current local date in YYYY-MM-DD format."""
+    return date.today().isoformat()
+
+
 class Database:
     """Lightweight SQLite WAL database wrapper."""
 
@@ -105,14 +110,23 @@ class Database:
         with self.connection() as conn:
             journal_mode = conn.execute("PRAGMA journal_mode=WAL;").fetchone()[0]
             conn.executescript(SCHEMA_SQL)
-            existing = conn.execute("SELECT id FROM meet_info WHERE id = 1").fetchone()
+            existing = conn.execute("SELECT id, meet_date FROM meet_info WHERE id = 1").fetchone()
             if existing is None:
                 conn.execute(
                     """
                     INSERT INTO meet_info (id, name, meet_date, venue, default_lanes, updated_at)
-                    VALUES (1, ?, '', '', ?, ?)
+                    VALUES (1, ?, ?, '', ?, ?)
                     """,
-                    ("Swim Meet", DEFAULT_LANES, utc_now_iso()),
+                    ("Swim Meet", today_iso(), DEFAULT_LANES, utc_now_iso()),
+                )
+            elif not (existing["meet_date"] or "").strip():
+                conn.execute(
+                    """
+                    UPDATE meet_info
+                    SET meet_date = ?, updated_at = ?
+                    WHERE id = 1
+                    """,
+                    (today_iso(), utc_now_iso()),
                 )
         return str(journal_mode).lower()
 
@@ -132,7 +146,7 @@ class Database:
                 return {
                     "id": 1,
                     "name": "Swim Meet",
-                    "meet_date": "",
+                    "meet_date": today_iso(),
                     "venue": "",
                     "default_lanes": DEFAULT_LANES,
                     "updated_at": utc_now_iso(),

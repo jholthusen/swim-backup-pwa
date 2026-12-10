@@ -385,5 +385,86 @@ def test_custom_event_does_not_reuse_previous_listed_event_name(client: TestClie
     assert "100m req" in resp2.text
 
 
+def test_parse_and_upload_german_startlist_csv(client: TestClient) -> None:
+    startlist_csv = (
+        "Wk;WkTyp;WkName;Lauf;Bahn;Bahnseite;Nachname;Vorname;Jahrgang;DsvId;Geschlecht;"
+        "Verein;VereinPseudoname;VereinsID;Fina;Lsv;Meldezeit;SortierungWkf;InternePersonenId;"
+        "InterneVereinsId;InterneWkfId;InterneMeldungsId;InterneKreisId;StartNr;Gesamtlaenge;"
+        "WettkampfGeschlecht;AnzahlSchwimmer;Teilstrecke;Datum;Uhrzeit;DbsId;IpcId;Exceptions;"
+        "DbsS;DbsSM;DbsSB;DBLage;PersNation1;PersNation2;PersNation3;\r\n"
+        "1;Vorlauf;50m Brust weiblich (Vorlauf);1;2;;Berns;Mina Li;2017;525314;F;Duisburger ST #TFG;"
+        "Duisburger ST;4989;GER;17;00:00,00;1;23;2;100;114;0;23;50;F;1;50;05.12.2026;10:00;0;0;;;;;Brust;GER;;;\r\n"
+        "1;Vorlauf;50m Brust weiblich (Vorlauf);9;8;;Ruhl;Charlotte;2015;487835;F;SG Oberhausen;"
+        "SG Oberhausen;2888;GER;17;00:51,74;1;32;3;100;167;0;32;50;F;1;50;05.12.2026;10:12;0;0;;;;;Brust;GER;;;\r\n"
+        "5;Entscheidung;100m Freistil weiblich;9;4;;Jessen;Jette;2016;484495;F;SG Mülheim;"
+        "SG Mülheim;2884;GER;17;01:11,88;5;168;7;500;791;0;168;100;F;1;100;05.12.2026;11:08;0;0;;;;;Freistil;GER;;;\r\n"
+        "7;Entscheidung;200m Brust weiblich;1;1;;Said Ali;Alina;2017;499963;F;Duisburger ST #TFG;"
+        "Duisburger ST;4989;GER;17;00:00,00;7;10;2;700;42;0;10;200;F;1;200;05.12.2026;11:24;0;0;;;;;Brust;GER;;;\r\n"
+        "7;Entscheidung;200m Brust weiblich;3;8;;Schneider;Greta;2015;460526;F;TV Jahn Hiesfeld;"
+        "TV Jahn Hiesfeld;3174;GER;17;03:55,18;7;116;5;700;565;0;116;200;F;1;200;05.12.2026;11:35;0;0;;;;;Brust;GER;;;\r\n"
+        "15;Entscheidung;4x50m Freistil mixed Jahrgang 2014 - 2018;1;2;;Mannschaft;4.;2016;0;X;"
+        "Duisburger ST #TFG;Duisburger ST;4989;GER;17;03:08,08;15;9;2;1500;37;0;9;200;X;4;50;05.12.2026;13:12;0;0;;;;;Freistil;;;;\r\n"
+        "15;Entscheidung;4x50m Freistil mixed Jahrgang 2014 - 2018;1;6;;Mannschaft;3.;2016;0;X;"
+        "Duisburger ST #TFG;Duisburger ST;4989;GER;17;02:46,69;15;8;2;1500;35;0;8;200;X;4;50;05.12.2026;13:12;0;0;;;;;Freistil;;;;\r\n"
+    )
+
+    # Test CP1252-encoded upload as produced by Windows German swim software
+    up = client.post(
+        "/api/meet/upload",
+        files={"file": ("startliste.csv", startlist_csv.encode("cp1252"), "text/csv")},
+        data={"replace_existing": "true"},
+    )
+    assert up.status_code == 200
+    body = up.json()
+    assert body["imported_events"] == 4
+    assert body["meet"]["meet_date"] == "05.12.2026"
+    assert body["meet"]["default_lanes"] == 8
+
+    events = {e["event_number"]: e for e in client.get("/api/events").json()}
+    assert events[1]["event_name"] == "50m Brust weiblich (Vorlauf)"
+    assert events[1]["heats"] == 9
+    assert events[1]["distance_m"] == 50
+    assert events[1]["lanes"] is None  # uses meet default_lanes (8)
+
+    assert events[5]["heats"] == 9
+    assert events[5]["distance_m"] == 100
+
+    assert events[7]["event_name"] == "200m Brust weiblich"
+    assert events[7]["heats"] == 3
+    assert events[7]["distance_m"] == 200
+
+    assert events[15]["event_name"] == "4x50m Freistil mixed Jahrgang 2014 - 2018"
+    assert events[15]["heats"] == 1
+    assert events[15]["distance_m"] == 200
+    assert events[15]["lanes"] is None  # relay with 5 teams still gets full 8-lane pool
+
+    # Verify 100m split rule on imported events: 50m rejected, 200m allowed
+    r50 = client.post(
+        "/api/requests",
+        json={"event_number": 1, "heat_number": 2, "lanes": [4], "split_100m_lanes": [4]},
+    )
+    assert r50.status_code == 400
+
+    r200 = client.post(
+        "/api/requests",
+        json={"event_number": 7, "heat_number": 2, "lanes": [3, 4], "split_100m_lanes": [3]},
+    )
+    assert r200.status_code == 201
+
+
+def test_meet_date_defaults_to_today_on_start(client: TestClient) -> None:
+    from datetime import date
+
+    expected = date.today().isoformat()
+    meet = client.get("/api/meet").json()["meet"]
+    assert meet["meet_date"] == expected
+
+    meet_page = client.get("/meet")
+    assert meet_page.status_code == 200
+    assert f'value="{expected}"' in meet_page.text
+
+
+
+
 
 

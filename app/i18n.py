@@ -120,7 +120,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # Meet page
         "page_meet_title": "Meet Setup & Data",
         "upload_meet_heading": "Upload Swim Meet (JSON / CSV)",
-        "upload_meet_desc": "Upload a .json or .csv file with your swim meet events (event_number, event_name, heats, optional lanes & distance_m).",
+        "upload_meet_desc": "Upload a .json or .csv event list, or a swimmer start-list CSV export (e.g. EasyWk/DSV with Wk;WkName;Lauf;Bahn;Gesamtlaenge).",
         "meet_file_label": "Meet File (.json or .csv)",
         "replace_existing_label": "Replace existing events list",
         "upload_import_btn": "Upload & Import Meet",
@@ -294,7 +294,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # Meet page
         "page_meet_title": "Wettkampf & Daten",
         "upload_meet_heading": "Wettkampf hochladen (JSON / CSV)",
-        "upload_meet_desc": "Lade eine .json- oder .csv-Datei mit den Wettkämpfen hoch (event_number, event_name, heats, optional lanes & distance_m).",
+        "upload_meet_desc": "Lade eine .json- oder .csv-Wettkampfliste oder eine Meldeliste/Startliste als CSV hoch (z. B. EasyWk/DSV mit Wk;WkName;Lauf;Bahn;Gesamtlaenge).",
         "meet_file_label": "Wettkampfdatei (.json oder .csv)",
         "replace_existing_label": "Bestehende Wettkampfliste ersetzen",
         "upload_import_btn": "Hochladen & importieren",
