@@ -2,12 +2,7 @@
 
 A lightweight, offline-capable Progressive Web App (PWA) for requesting and manually capturing backup times (and optional 100m split times) during a swim meet.
 
-## Architecture
-
-- **Reverse Proxy:** Caddy (local HTTPS + HTTP, compression, PWA headers)
-- **Backend & API:** Python (FastAPI + Uvicorn)
-- **Frontend:** HTMX + Alpine.js (vendored locally on Raspberry Pi for 100% offline pool operation)
-- **Database:** SQLite in **WAL mode** (`PRAGMA journal_mode=WAL`)
+more detail on the software can be found in [Dev Readme](./README_dev.md)
 
 ## Key Features
 
@@ -23,39 +18,26 @@ A lightweight, offline-capable Progressive Web App (PWA) for requesting and manu
 - **Meet Setup & Data Page (`/meet`):**
   - Upload swim meet schedule via **JSON** or **CSV** (comma or semicolon delimited, UTF-8 BOM supported), or download sample templates.
   - Add/edit/remove events manually and export captured backup times as **CSV** or **JSON**.
+  - Supports EasyAnzeige CSV export from EasyWk
 - **Installable PWA:**
   - Web App Manifest (`/manifest.webmanifest`), root-scoped Service Worker (`/sw.js`), PNG/SVG icons, iOS `apple-touch-icon`, and Android install prompt.
 
 ## Quick Start
 
-### Option A: Local Docker (FastAPI + Caddy)
+### Setup at the poolside
+Note: This software is intended to be used to capture backup times at a swim event that run primarily on electronic timing (touchpads)
 
-```bash
-docker compose up --build
-# Open http://localhost:8080
-```
+- existing Wifi router, ideally with LAN ports (e.g. Fritzbox)
+- some client PCs for creating the meet protocol
+- a mobile to capture backup times
 
-### Option B: Local Python (Development)
+### One-time setup to install the app on a Raspberry Pi
+- Download the latest image from the [releases page](https://github.com/jholthusen/swim-backup-pwa/releases)
+- Flash an SD card with the ISO
+- On first boot, you will need to
+  - have internet access 
+  - provide keyboard layout
+  - set the initial user and password
+  - wait for a few minutes for all dependencies to load and the services to install
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8000
-# Open http://localhost:8000
-```
-
-Run automated tests:
-
-```bash
-pytest -v
-```
-
-### Option C: Raspberry Pi OS (Raspbian) & SD Card Image Build
-
-See **[deploy/RASPBIAN_INSTALL.md](deploy/RASPBIAN_INSTALL.md)** for full instructions on:
-- Installing directly on a vanilla Raspbian image with [`deploy/install-raspbian.sh`](deploy/install-raspbian.sh)
-- Generating a ready-to-flash Raspbian SD card `.img` with [`deploy/build-sd-image.sh`](deploy/build-sd-image.sh)
-- Trusting Caddy's local HTTPS certificate on phones/tablets for Home Screen PWA installation
-
-
+Once that's done, the system should be able to run headless, without a monitor. Maintenance can be done via SSH.Default hostname is `swimbackup` .
